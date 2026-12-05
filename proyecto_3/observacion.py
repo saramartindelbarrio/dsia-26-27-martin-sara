@@ -478,6 +478,28 @@ def mostrar_predicciones() -> None:
                 f"Zona horaria: {zona_horaria} · Coordenadas: {datos.get('latitud')}, {datos.get('longitud')}"
             )
 
+            if datos.get("pronostico_desactualizado"):
+                actualizado_en = datos.get("pronostico_obtenido_en_utc")
+                etiqueta_fecha = ""
+                if actualizado_en:
+                    try:
+                        instante_cache = pd.Timestamp(actualizado_en)
+                        if instante_cache.tzinfo is None:
+                            instante_cache = instante_cache.tz_localize("UTC")
+                        instante_cache = instante_cache.tz_convert(zona_horaria)
+                        etiqueta_fecha = instante_cache.strftime(FORMATO_FECHA_HORA)
+                    except (ValueError, TypeError):
+                        etiqueta_fecha = actualizado_en
+                mensaje_cache = (
+                    "Open-Meteo está limitando las peticiones. "
+                    "Se muestra el último pronóstico guardado"
+                )
+                if etiqueta_fecha:
+                    mensaje_cache += f" ({etiqueta_fecha}, hora local)."
+                else:
+                    mensaje_cache += "."
+                st.warning(mensaje_cache)
+
             st.caption(
                 "Horario nocturno calculado con Astral "
                 "según la fecha, latitud y longitud. "

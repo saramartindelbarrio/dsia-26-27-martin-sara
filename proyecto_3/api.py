@@ -71,6 +71,8 @@ class PrediccionRespuesta(BaseModel):
     longitud: float
     total: int
     predicciones: list[PrediccionHora]
+    pronostico_desactualizado: bool = False
+    pronostico_obtenido_en_utc: str | None = None
 
 
 @app.get("/lluvias-meteoros")
@@ -440,6 +442,14 @@ def prediccion(
             longitud=float(primera["longitud"]),
             total=len(filas),
             predicciones=filas,
+            pronostico_desactualizado=bool(
+                df.attrs.get("pronostico_desactualizado", False)
+            ),
+            pronostico_obtenido_en_utc=(
+                pd.Timestamp(df.attrs["obtenido_en_utc"]).isoformat()
+                if df.attrs.get("obtenido_en_utc") is not None
+                else None
+            ),
         )
     except (ValueError, FileNotFoundError) as exc:
         logger.warning("Predicción no disponible para %s: %s", ubicacion, exc)

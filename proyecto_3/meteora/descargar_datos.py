@@ -1,30 +1,32 @@
+# 1. Descarga de datos para el modelo:
+# 1.1 Previous Runs que son las previsiones históricas de los 1-7 días anterioes que uso para entrenar el modelo
+# 1.2 ERA5 es la nubosidad histórica con la que comparo las previsiones (Y)
 
-#1. Descarga de datos para el modelo:
-#1.1 Previous Runs que son las previsiones históricas de los 1-7 días anterioes que uso para entrenar el modelo
-#1.2 ERA5 es la nubosidad histórica con la que comparo las previsiones (Y)
-
-#2. Descarga de datos para previsiones en el momento
-#2.1 Forecast API 
+# 2. Descarga de datos para previsiones en el momento
+# 2.1 Forecast API
 
 
 import logging
 import os
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from .config import DIRECTORIO_PROYECTO, UBICACIONES, VARIABLES, VARIABLES_ERA5
-from datetime import timedelta
+
 import pandas as pd
 import requests
 
-#CONFIGURACIÓN 
+from .config import DIRECTORIO_PROYECTO, UBICACIONES, VARIABLES, VARIABLES_ERA5
+
+# CONFIGURACIÓN
 URL_PREVIOUS = "https://previous-runs-api.open-meteo.com/v1/forecast"
 URL_ERA5 = "https://archive-api.open-meteo.com/v1/archive"
 URL_FORECAST = "https://api.open-meteo.com/v1/forecast"
 DIAS_PRONOSTICO = 7
+MAX_ESPERA_REINTENTO_429 = 20
 
 CARPETA_DATOS = DIRECTORIO_PROYECTO / "data/raw"
-
 
 
 logger = logging.getLogger(__name__)
@@ -32,24 +34,34 @@ logger = logging.getLogger(__name__)
 # FUNCIÓN COMÚN: CONSULTAR UNA API
 
 
+def _segundos_retry_after(valor):
+    """Interpretar Retry-After como segundos o fecha HTTP."""
+    if not valor:
+        return None
+
+    try:
+        return max(0.0, float(valor))
+    except (TypeError, ValueError):
+        try:
+            fecha = parsedate_to_datetime(valor)
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+        if fecha.tzinfo is None:
+            fecha = fecha.replace(tzinfo=timezone.utc)
+        return max(0.0, (fecha - datetime.now(timezone.utc)).total_seconds())
+
+
 def consultar_api(url, parametros, *, timeout=(15, 180), max_intentos=3):
 
     errores_reintentables = {429, 500, 502, 503, 504}
 
     for intento in range(1, max_intentos + 1):
+        espera_indicada = None
         try:
-            logger.info(
-                "Consultando %s | Intento %s/%s",
-                url,
-                intento,
-                max_intentos
-            )
+            logger.info("Consultando %s | Intento %s/%s", url, intento, max_intentos)
 
-            respuesta = requests.get(
-                url,
-                params=parametros,
-                timeout=timeout
-            )
+            respuesta = requests.get(url, params=parametros, timeout=timeout)
 
             respuesta.raise_for_status()
 
@@ -61,33 +73,24 @@ def consultar_api(url, parametros, *, timeout=(15, 180), max_intentos=3):
                     "Open-Meteo devolvió un JSON no válido "
                     "(HTTP %s). Contenido inicial: %s",
                     respuesta.status_code,
-                    respuesta.text[:200]
+                    respuesta.text[:200],
                 )
                 raise
 
             if datos.get("error"):
-                raise ValueError(
-                    datos.get("reason", "Error de Open-Meteo")
-                )
+                raise ValueError(datos.get("reason", "Error de Open-Meteo"))
 
             if "hourly" not in datos or "time" not in datos["hourly"]:
-                raise ValueError(
-                    "La API no devolvió datos horarios."
-                )
+                raise ValueError("La API no devolvió datos horarios.")
 
             return datos
 
         except requests.exceptions.HTTPError as error:
-
             codigo = error.response.status_code
 
             # No reintentar errores HTTP permanentes.
             if codigo not in errores_reintentables:
-                logger.error(
-                    "Error HTTP no reintentable (%s): %s",
-                    codigo,
-                    error
-                )
+                logger.error("Error HTTP no reintentable (%s): %s", codigo, error)
                 raise
 
             logger.warning(
@@ -95,51 +98,63 @@ def consultar_api(url, parametros, *, timeout=(15, 180), max_intentos=3):
                 codigo,
                 intento,
                 max_intentos,
-                error
+                error,
             )
 
             if intento == max_intentos:
                 logger.error(
-                    "No se pudo completar la consulta "
-                    "después de %s intentos.",
-                    max_intentos
+                    "No se pudo completar la consulta después de %s intentos.",
+                    max_intentos,
                 )
                 raise
+
+            if codigo == 429:
+                espera_indicada = _segundos_retry_after(
+                    error.response.headers.get("Retry-After")
+                )
+                if espera_indicada is None:
+                    logger.warning(
+                        "Open-Meteo devolvió 429 sin Retry-After; "
+                        "no se repetirá la consulta ahora."
+                    )
+                    raise
+                if espera_indicada > MAX_ESPERA_REINTENTO_429:
+                    logger.warning(
+                        "Open-Meteo solicita esperar %.1f s; "
+                        "se usará caché anterior si está disponible.",
+                        espera_indicada,
+                    )
+                    raise
 
         except (
             requests.exceptions.Timeout,
             requests.exceptions.ConnectionError,
-            requests.exceptions.JSONDecodeError
+            requests.exceptions.JSONDecodeError,
         ) as error:
-
             logger.warning(
-                "Error de conexión o respuesta | "
-                "Intento %s/%s: %s",
+                "Error de conexión o respuesta | Intento %s/%s: %s",
                 intento,
                 max_intentos,
-                error
+                error,
             )
 
             if intento == max_intentos:
                 logger.error(
-                    "No se pudo completar la consulta "
-                    "después de %s intentos.",
-                    max_intentos
+                    "No se pudo completar la consulta después de %s intentos.",
+                    max_intentos,
                 )
                 raise
 
         # Esperar antes del siguiente intento.
-        espera = 5 * intento
+        espera = espera_indicada if espera_indicada is not None else 5 * intento
 
-        logger.info(
-            "Esperando %s segundos antes de reintentar.",
-            espera
-        )
+        logger.info("Esperando %s segundos antes de reintentar.", espera)
 
         time.sleep(espera)
 
 
 # FUNCIÓN COMÚN: GUARDAR EN CSV
+
 
 def guardar_csv(datos, nombre_archivo):
     CARPETA_DATOS.mkdir(parents=True, exist_ok=True)
@@ -173,8 +188,7 @@ def descargar_por_tramos(url, parametros, nombre_archivo):
         fecha_fin = min(fecha_inicio + timedelta(days=29), fin)
 
         nombre_tramo = (
-            f"{Path(nombre_archivo).stem}_"
-            f"{fecha_inicio:%Y%m%d}_{fecha_fin:%Y%m%d}.csv"
+            f"{Path(nombre_archivo).stem}_{fecha_inicio:%Y%m%d}_{fecha_fin:%Y%m%d}.csv"
         )
         ruta_tramo = carpeta_tramos / nombre_tramo
 
@@ -185,12 +199,10 @@ def descargar_por_tramos(url, parametros, nombre_archivo):
                 start=fecha_inicio,
                 end=fecha_fin + timedelta(days=1) - timedelta(hours=1),
                 freq="h",
-                tz="UTC"
+                tz="UTC",
             )
 
-            fechas = pd.DatetimeIndex(
-                pd.to_datetime(bloque["time"], utc=True)
-            )
+            fechas = pd.DatetimeIndex(pd.to_datetime(bloque["time"], utc=True))
 
             if (
                 len(fechas) == len(horas_esperadas)
@@ -213,7 +225,6 @@ def descargar_por_tramos(url, parametros, nombre_archivo):
             params_tramo["end_date"] = fecha_fin.strftime("%Y-%m-%d")
 
             datos = consultar_api(url, params_tramo)
-
 
             bloque = pd.DataFrame(datos["hourly"])
             bloque["time"] = pd.to_datetime(bloque["time"], utc=True)
@@ -249,14 +260,14 @@ def descargar_por_tramos(url, parametros, nombre_archivo):
 
     return df_final
 
+
 # 1. PREVIOUS RUNS
+
 
 def descargar_previous_runs(nombre, latitud, longitud, inicio, fin, modelo=None):
     # Seis variables para cada horizonte de 1 a 7 días.
     variables_previous = [
-        f"{variable}_previous_day{dia}"
-        for variable in VARIABLES
-        for dia in range(1, 8)
+        f"{variable}_previous_day{dia}" for variable in VARIABLES for dia in range(1, 8)
     ]
 
     parametros = {
@@ -270,11 +281,8 @@ def descargar_previous_runs(nombre, latitud, longitud, inicio, fin, modelo=None)
 
     if modelo:
         parametros["models"] = modelo
-    return descargar_por_tramos(
-    URL_PREVIOUS,
-    parametros,
-    f"{nombre}_previous_runs.csv"
-    )
+    return descargar_por_tramos(URL_PREVIOUS, parametros, f"{nombre}_previous_runs.csv")
+
 
 # 2. HISTORICAL WEATHER - ERA5
 def descargar_era5(nombre, latitud, longitud, inicio, fin):
@@ -287,14 +295,11 @@ def descargar_era5(nombre, latitud, longitud, inicio, fin):
         "models": "era5",
         "timezone": "GMT",
     }
-    return descargar_por_tramos(
-    URL_ERA5,
-    parametros,
-    f"{nombre}_era5.csv"
-    )
+    return descargar_por_tramos(URL_ERA5, parametros, f"{nombre}_era5.csv")
 
 
 # 3. FORECAST API - PRONÓSTICO ACTUAL
+
 
 def descargar_forecast(
     nombre,
@@ -318,53 +323,38 @@ def descargar_forecast(
 
     # Separar también los archivos por modelo meteorológico.
     sufijo = f"_{modelo}" if modelo else ""
-    ruta_cache = (
-        CARPETA_DATOS / f"{nombre}{sufijo}_forecast.csv"
-    )
+    ruta_cache = CARPETA_DATOS / f"{nombre}{sufijo}_forecast.csv"
 
-    # 1. Comprobar si existe una caché reciente.
+    # 1. Cargar la última caché válida, aunque haya expirado.
+    datos_cache = None
+    antiguedad_cache = None
     if usar_cache and ruta_cache.exists():
-        antiguedad = time.time() - ruta_cache.stat().st_mtime
+        try:
+            with ruta_cache.open("rb") as archivo:
+                obtenido_en = os.fstat(archivo.fileno()).st_mtime
+                datos = pd.read_csv(archivo)
 
-        if 0 <= antiguedad < duracion_cache:
-            try:
-                with ruta_cache.open("rb") as archivo:
-                    obtenido_en = os.fstat(archivo.fileno()).st_mtime
-                    datos = pd.read_csv(archivo)
+            columnas_necesarias = {"time", *VARIABLES}
+            if datos.empty or not columnas_necesarias.issubset(datos.columns):
+                raise ValueError("CSV incompleto o vacío")
 
-                columnas_necesarias = {"time", *VARIABLES}
+            datos["time"] = pd.to_datetime(datos["time"], utc=True, errors="raise")
+            datos.attrs["obtenido_en_utc"] = pd.Timestamp(
+                obtenido_en, unit="s", tz="UTC"
+            )
+            antiguedad_cache = max(0.0, time.time() - obtenido_en)
+            datos_cache = datos
 
-                if datos.empty or not columnas_necesarias.issubset(
-                    datos.columns
-                ):
-                    raise ValueError("CSV incompleto o vacío")
-
-                datos["time"] = pd.to_datetime(
-                    datos["time"],
-                    utc=True,
-                    errors="raise",
-                )
-                datos.attrs["obtenido_en_utc"] = pd.Timestamp(obtenido_en, unit="s", tz="UTC")
-
-                logger.info(
-                    "CACHE HIT | Open-Meteo | %s",
-                    nombre,
-                )
-
+            if antiguedad_cache < duracion_cache:
+                datos.attrs["cache_antigua"] = False
+                logger.info("CACHE HIT | Open-Meteo | %s", nombre)
                 return datos
 
-            except (OSError, ValueError, KeyError) as error:
-                logger.warning(
-                    "Caché inválida para %s: %s",
-                    nombre,
-                    error,
-                )
-
-        else:
-            logger.info(
-                "CACHE EXPIRED | Open-Meteo | %s",
-                nombre,
-            )
+            logger.info("CACHE EXPIRED | Open-Meteo | %s", nombre)
+        except (OSError, ValueError, KeyError) as error:
+            logger.warning("Caché inválida para %s: %s", nombre, error)
+            datos_cache = None
+            antiguedad_cache = None
 
     # 2. Consultar Open-Meteo cuando no hay caché válida.
     logger.info(
@@ -383,7 +373,25 @@ def descargar_forecast(
     if modelo:
         parametros["models"] = modelo
 
-    respuesta = consultar_api(URL_FORECAST, parametros, timeout=timeout, max_intentos=max_intentos)
+    try:
+        respuesta = consultar_api(
+            URL_FORECAST, parametros, timeout=timeout, max_intentos=max_intentos
+        )
+    except requests.HTTPError as error:
+        codigo = error.response.status_code if error.response is not None else None
+        cache_sigue_vigente = (
+            datos_cache is not None
+            and (datos_cache["time"] > pd.Timestamp.now(tz="UTC")).any()
+        )
+        if usar_cache and codigo == 429 and cache_sigue_vigente:
+            datos_cache.attrs["cache_antigua"] = True
+            logger.warning(
+                "CACHE STALE | Open-Meteo | %s | edad_min=%.1f | HTTP 429",
+                nombre,
+                (antiguedad_cache or 0.0) / 60,
+            )
+            return datos_cache
+        raise
     datos_obtenidos_en = pd.Timestamp.now(tz="UTC")
 
     datos = pd.DataFrame(respuesta["hourly"])
@@ -408,7 +416,9 @@ def descargar_forecast(
             datos.to_csv(ruta_temporal, index=False)
             instante = datos_obtenidos_en.timestamp()
             os.utime(ruta_temporal, (instante, instante))
-            datos_obtenidos_en = pd.Timestamp(ruta_temporal.stat().st_mtime, unit="s", tz="UTC")
+            datos_obtenidos_en = pd.Timestamp(
+                ruta_temporal.stat().st_mtime, unit="s", tz="UTC"
+            )
             ruta_temporal.replace(ruta_cache)
         finally:
             ruta_temporal.unlink(missing_ok=True)
@@ -419,13 +429,15 @@ def descargar_forecast(
         )
 
     datos.attrs["obtenido_en_utc"] = datos_obtenidos_en
+    datos.attrs["cache_antigua"] = False
     return datos
+
 
 # EJECUCIÓN DEL SCRIPT
 
+
 def descargar_ubicaciones(modo, inicio, fin, modelo=None):
     for ubicacion in UBICACIONES:
-
         nombre = ubicacion["nombre"]
         latitud = ubicacion["latitud"]
         longitud = ubicacion["longitud"]
@@ -433,31 +445,11 @@ def descargar_ubicaciones(modo, inicio, fin, modelo=None):
         logger.info("Descargando datos de %s", nombre)
 
         if modo == "historicos":
+            descargar_previous_runs(nombre, latitud, longitud, inicio, fin, modelo)
 
-            descargar_previous_runs(
-                nombre,
-                latitud,
-                longitud,
-                inicio,
-                fin,
-                modelo
-            )
-
-            descargar_era5(
-                nombre,
-                latitud,
-                longitud,
-                inicio,
-                fin
-            )
+            descargar_era5(nombre, latitud, longitud, inicio, fin)
 
         elif modo == "forecast":
-
-            descargar_forecast(
-                nombre,
-                latitud,
-                longitud,
-                modelo
-            )
+            descargar_forecast(nombre, latitud, longitud, modelo)
 
     logger.info("Todas las descargas han finalizado")
