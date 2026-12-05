@@ -1,0 +1,108 @@
+{
+  "maximos": [
+    {
+      "codigo": "SDA",
+      "nombre_fuente": "🌠 Delta Aquariids Meteor Shower — Peak Night",
+      "inicio": "2026-07-30",
+      "fin": "2026-07-30",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "PER",
+      "nombre_fuente": "🌠 Perseids Meteor Shower — Peak Night",
+      "inicio": "2026-08-13",
+      "fin": "2026-08-13",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "ORI",
+      "nombre_fuente": "🌠 Orionids Meteor Shower — Peak Night",
+      "inicio": "2026-10-21",
+      "fin": "2026-10-21",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "LEO",
+      "nombre_fuente": "🌠 Leonids Meteor Shower — Peak Night",
+      "inicio": "2026-11-17",
+      "fin": "2026-11-17",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "GEM",
+      "nombre_fuente": "🌠 Geminids Meteor Shower — Peak Night",
+      "inicio": "2026-12-14",
+      "fin": "2026-12-14",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "URS",
+      "nombre_fuente": "🌠 Ursids Meteor Shower — Peak Night",
+      "inicio": "2026-12-22",
+      "fin": "2026-12-22",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "QUA",
+      "nombre_fuente": "🌠 Quadrantids Meteor Shower — Peak Night",
+      "inicio": "2027-01-04",
+      "fin": "2027-01-04",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "LYR",
+      "nombre_fuente": "🌠 Lyrids Meteor Shower — Peak Night",
+      "inicio": "2027-04-22",
+      "fin": "2027-04-22",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "ETA",
+      "nombre_fuente": "🌠 Eta Aquariids Meteor Shower — Peak Night",
+      "inicio": "2027-05-06",
+      "fin": "2027-05-06",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "SDA",
+      "nombre_fuente": "🌠 Delta Aquariids Meteor Shower — Peak Night",
+      "inicio": "2027-07-30",
+      "fin": "2027-07-30",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "PER",
+      "nombre_fuente": "🌠 Perseids Meteor Shower — Peak Night",
+      "inicio": "2027-08-13",
+      "fin": "2027-08-13",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "ORI",
+      "nombre_fuente": "🌠 Orionids Meteor Shower — Peak Night",
+      "inicio": "2027-10-21",
+      "fin": "2027-10-21",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    },
+    {
+      "codigo": "LEO",
+      "nombre_fuente": "🌠 Leonids Meteor Shower — Peak Night",
+      "inicio": "2027-11-17",
+      "fin": "2027-11-17",
+      "fuente": "Space Calendar — Luke Korth (licencia MIT)",
+      "url_fuente": "https://space-calendar.lukekorth.com/feed.json?c=meteor-showers"
+    }
+  ]
+}

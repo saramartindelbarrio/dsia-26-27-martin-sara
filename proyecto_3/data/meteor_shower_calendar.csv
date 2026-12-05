@@ -1,0 +1,13 @@
+codigo,nombre,inicio_mmdd,fin_mmdd,maximo_fecha,declinacion_radiante,zhr_ideal,url_evento,fuente_url,fecha_descarga_utc
+LYR,April Lyrids,04-14,04-30,,,18,https://meteorshowercal.com/showers/april-lyrids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+ETA,eta-Aquariids,04-19,05-27,,,50,https://meteorshowercal.com/showers/eta-aquariids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+SDA,Southern delta-Aquariids,07-12,08-23,,,25,https://meteorshowercal.com/showers/southern-delta-aquariids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+PER,Perseids,07-17,08-24,,,100,https://meteorshowercal.com/showers/perseids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+STA,Southern Taurids,09-10,11-20,,,7,https://meteorshowercal.com/showers/southern-taurids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+ORI,Orionids,10-02,11-07,,,20,https://meteorshowercal.com/showers/orionids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+DRA,October Draconids,10-06,10-10,,,5,https://meteorshowercal.com/showers/october-draconids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+NTA,Northern Taurids,10-20,12-10,,,5,https://meteorshowercal.com/showers/northern-taurids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+LEO,Leonids,11-06,11-30,,,12.5,https://meteorshowercal.com/showers/leonids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+GEM,Geminids,12-04,12-20,,,150,https://meteorshowercal.com/showers/geminids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+URS,Ursids,12-17,12-26,,,10,https://meteorshowercal.com/showers/ursids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
+QUA,Quadrantids,12-28,01-12,,,110,https://meteorshowercal.com/showers/quadrantids/,https://meteorshowercal.com/api/v1/showers,2026-11-28T17:37:45.943406+00:00
