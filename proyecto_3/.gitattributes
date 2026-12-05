@@ -1,0 +1,1 @@
+data/viirs/espana_viirs.tif filter=lfs diff=lfs merge=lfs -text
