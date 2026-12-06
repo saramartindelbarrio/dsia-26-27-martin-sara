@@ -1,6 +1,7 @@
 """Contrato y proveedores para las explicaciones de Meteora."""
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -99,7 +100,7 @@ class ClienteNVIDIA:
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.3,
                 top_p=0.95,
-                max_tokens=300,
+                max_tokens=600,
                 extra_body={"chat_template_kwargs": {"enable_thinking": False}},
                 stream=False,
             )
@@ -113,10 +114,21 @@ class ClienteNVIDIA:
                 "No se pudo obtener una respuesta de NVIDIA."
             ) from error
 
-        texto = respuesta.choices[0].message.content if respuesta.choices else None
+        eleccion = respuesta.choices[0] if respuesta.choices else None
+        texto = eleccion.message.content if eleccion else None
         if not texto or not texto.strip():
             raise ValueError("NVIDIA devolvió una respuesta vacía.")
-        return texto.strip()
+
+        texto = texto.strip()
+        if getattr(eleccion, "finish_reason", None) == "length":
+            cierres = list(re.finditer(r"[.!?](?=\s|$)", texto))
+            if not cierres:
+                raise AIClientError(
+                    "NVIDIA agotó el límite antes de completar una frase."
+                )
+            texto = texto[: cierres[-1].end()].rstrip()
+            texto += "\n\nLa explicación se resumió para evitar dejar una frase incompleta."
+        return texto
 
 
 def elegir_cliente(mock: bool) -> ClienteIA:
@@ -214,7 +226,11 @@ def crear_prompt(
         "9. Termina con una recomendación breve "
         "para la persona que quiere observar estrellas.\n"
         "10. No garantices que las condiciones "
-        "meteorológicas previstas se cumplan.\n\n"
+        "meteorológicas previstas se cumplan.\n"
+        "11. Responde en un máximo de 130 palabras. "
+        "Usa una o dos frases breves por apartado y "
+        "termina siempre las frases. Resume los datos "
+        "si hay demasiada información.\n\n"
         "FORMATO OBLIGATORIO:\n"
         "Utiliza Markdown para dar formato a la respuesta.\n"
         "Escribe las fechas en formato DD/MM/AAAA y las horas en formato de 24 horas (HH:MM).\n"
