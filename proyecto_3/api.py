@@ -596,11 +596,16 @@ def recomendacion(solicitud: SolicitudRecomendacion):
     except AIClientError as error:
         causa = error.__cause__
         tipo_error = type(causa).__name__ if causa else type(error).__name__
+        causa_interna = causa.__cause__ if causa else None
+        tipo_causa = (
+            type(causa_interna).__name__ if causa_interna else "no disponible"
+        )
         codigo_http = getattr(causa, "status_code", None)
         logger.error(
-            "NVIDIA | Error del proveedor | tipo=%s | codigo_http=%s",
+            "NVIDIA | Error del proveedor | tipo=%s | codigo_http=%s | tipo_causa=%s",
             tipo_error,
             codigo_http if codigo_http is not None else "no disponible",
+            tipo_causa,
         )
 
         raise HTTPException(
