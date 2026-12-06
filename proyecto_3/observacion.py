@@ -524,6 +524,27 @@ def mostrar_predicciones() -> None:
             else:
                 m3.metric("Menor nubosidad nocturna", "Sin datos")
 
+            with st.expander("Cómo interpretar la comparación de modelos"):
+                st.write(
+                    "La columna **Método** indica qué fuente se ha utilizado en cada hora: "
+                    "Open-Meteo o el modelo Random Forest de Meteora."
+                )
+                st.caption(
+                    "Evaluación en el escenario combinado reservado (Barcelona y Granada; "
+                    "fechas de 2026). Errores expresados en puntos porcentuales de nubosidad."
+                )
+                col_open_meteo, col_random_forest = st.columns(2)
+                with col_open_meteo:
+                    st.markdown("**Open-Meteo**")
+                    st.caption("MAE: 24,72 pp · RMSE: 37,36 pp")
+                with col_random_forest:
+                    st.markdown("**Random Forest**")
+                    st.caption("MAE: 26,58 pp · RMSE: 32,38 pp")
+                st.info(
+                    "En esta evaluación, Random Forest obtiene menor RMSE, pero Open-Meteo "
+                    "menor MAE. Son errores medios del conjunto de prueba; no indican el "
+                    "error de una predicción concreta."
+                )
             st.subheader("Recomendación astronómica e IA")
             if not noches.empty:
                 horas_nocturnas = noches.reset_index(drop=True)
@@ -630,9 +651,6 @@ def mostrar_predicciones() -> None:
                 data=visible.to_csv(index=False).encode("utf-8-sig"),
                 file_name="meteora_predicciones.csv",
                 mime="text/csv",
-            )
-            st.caption(
-                "Valores de predicción mostrados entre 0 % y 100 %. La API puede conservar valores sin limitar; conviene corregirlo también en el backend."
             )
     else:
         st.info(
