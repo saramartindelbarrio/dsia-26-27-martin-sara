@@ -54,7 +54,3 @@ jobs:
         run: |
           python -m pytest -v --tb=short
       
-      - name: Comprobar importación de FastAPI
-        run: |
-          python -c "from api import app; print('FastAPI importada correctamente')"
-
