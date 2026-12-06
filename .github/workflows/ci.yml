@@ -1,17 +1,17 @@
 
-name: CI Proyecto I
+name: Tests Proyecto I
 
 on:
   push:
     branches: [main]
     paths:
       - "proyecto_1/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/ci.yml"
 
   pull_request:
     paths:
       - "proyecto_1/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/ci.yml"
 
   workflow_dispatch:
 

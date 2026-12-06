@@ -1,0 +1,70 @@
+name: CI Meteora Proyecto III
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'proyecto_3/**'
+      - '.github/workflows/tests_proyecto_3.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'proyecto_3/**'
+      - '.github/workflows/tests_proyecto_3.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Pruebas y arranque de Meteora
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: proyecto_3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: proyecto_3/requirements.txt
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Ejecutar pruebas
+        run: |
+          python -m meteora pipeline --help
+          python -m pytest -q
+
+      - name: Verificar el arranque de FastAPI y Streamlit
+        env:
+          API_BASE_URL: http://127.0.0.1:8000
+        run: |
+          api_log="$RUNNER_TEMP/meteora-api.log"
+          web_log="$RUNNER_TEMP/meteora-streamlit.log"
+
+          python -m uvicorn api:app --host 127.0.0.1 --port 8000 >"$api_log" 2>&1 &
+          api_pid=$!
+          python -m streamlit run inicio.py --server.address 127.0.0.1 --server.port 8501 \
+            --server.headless true --browser.gatherUsageStats false >"$web_log" 2>&1 &
+          web_pid=$!
+          trap 'kill "$api_pid" "$web_pid" 2>/dev/null || true' EXIT
+
+          curl_args=(--fail --silent --show-error --connect-timeout 2 --max-time 4 \
+            --retry 20 --retry-connrefused --retry-delay 1)
+          if ! curl "${curl_args[@]}" "$API_BASE_URL/health" |
+            python -c 'import json, sys; data = json.load(sys.stdin); assert data["status"] == "ok" and data["modelo_disponible"] is True'; then
+            cat "$api_log"
+            exit 1
+          fi
+          if ! curl "${curl_args[@]}" http://127.0.0.1:8501/_stcore/health; then
+            cat "$web_log"
+            exit 1
+          fi
