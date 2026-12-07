@@ -170,14 +170,14 @@ Meteora tiene dos flujos relacionados: el entrenamiento reproducible del modelo 
 flowchart LR
     PR["Open-Meteo Previous Runs<br/>previsiones históricas"]
     ERA5["Open-Meteo Historical Weather / ERA5<br/>nubosidad de referencia"]
-    CLI["CLI: python -m meteora pipeline"]
-    DESC["Descarga histórica<br/>meteora.descargar_datos"]
-    PROC["Preparación y unión<br/>meteora.procesar_datos"]
+    CLI["CLI: meteora/__main__.py<br/>python -m meteora pipeline"]
+    DESC["meteora/descargar_datos.py<br/>Descarga histórica"]
+    PROC["meteora/procesar_datos.py<br/>Preparación y unión"]
     DEV["Conjunto de desarrollo<br/>localidades de entrenamiento y fechas anteriores a 2026"]
-    VALID["Selección de hiperparámetros<br/>python -m meteora validar<br/>TimeSeriesSplit"]
-    RF["Entrenamiento<br/>Random Forest"]
-    ART["Artefacto guardado<br/>random_forest.joblib + metadata.json"]
-    TEST["Evaluación final del artefacto<br/>test temporal, geográfico y combinado"]
+    VALID["meteora/evaluar_modelo.py<br/>python -m meteora validar<br/>TimeSeriesSplit · subcomando separado"]
+    RF["meteora/entrenar_modelo.py<br/>Entrenamiento Random Forest"]
+    ART["models/random_forest.joblib<br/>models/metadata.json"]
+    TEST["meteora/evaluacion_final.py<br/>Evaluación en test temporal, geográfico y combinado"]
 
     PR --> DESC
     ERA5 --> DESC
@@ -194,25 +194,25 @@ La selección de hiperparámetros se ejecuta con `python -m meteora validar`, se
 
 ```mermaid
 flowchart LR
-    USER["Persona usuaria"] --> WEB["Streamlit<br/>Render"]
-    WEB --> API["FastAPI<br/>Render · API_BASE_URL"]
-    API --> GEO["Geocoding API<br/>Open-Meteo"]
-    API --> FORECAST["Forecast API<br/>Open-Meteo"]
-    GEO --> PRED["Predicción horaria<br/>lead_days = 0: Open-Meteo<br/>lead_days > 0: Random Forest"]
+    USER["Persona usuaria"] --> WEB["Streamlit<br/>inicio.py + observacion.py · Render"]
+    WEB --> API["FastAPI<br/>api.py · Render · API_BASE_URL"]
+    API --> GEO["Geocoding API<br/>meteora/descargar_datos.py · Open-Meteo"]
+    API --> FORECAST["Forecast API<br/>meteora/descargar_datos.py · Open-Meteo"]
+    GEO --> PRED["Predicción horaria<br/>meteora/predecir.py<br/>lead_days = 0: Open-Meteo<br/>lead_days > 0: Random Forest"]
     FORECAST --> PRED
-    ART["Random Forest guardado"] -. "carga para inferencia" .-> PRED
+    ART["models/random_forest.joblib<br/>models/metadata.json"] -. "carga para inferencia" .-> PRED
     PRED --> RESULT["Respuesta JSON de predicciones"] --> WEB
 
     WEB --> SELECT["Selección de hora<br/>envía los valores ya calculados"]
-    SELECT --> REC["POST /recomendacion"]
-    REC --> ASTRO["Oscuridad astronómica<br/>Astral"]
-    REC --> LIGHT["Contaminación lumínica<br/>Light Pollution Map principal<br/>VIIRS local complementario"]
-    ASTRO --> RULES["Valoración determinista<br/>oscuridad + nubosidad + Bortle"]
+    SELECT --> REC["api.py<br/>POST /recomendacion"]
+    REC --> ASTRO["Oscuridad astronómica<br/>meteora/recomendador.py · Astral"]
+    REC --> LIGHT["Contaminación lumínica<br/>meteora/cliente_lightpollution.py<br/>VIIRS: meteora/cliente_viirs.py"]
+    ASTRO --> RULES["Valoración determinista<br/>meteora/recomendador.py<br/>oscuridad + nubosidad + Bortle"]
     LIGHT --> RULES
-    RULES --> IA["Explicación<br/>NVIDIA real o mock"] --> WEB
+    RULES --> IA["Explicación<br/>meteora/cliente_ia.py · NVIDIA real o mock"] --> WEB
 
-    API --> CAL["Catálogo de lluvias de meteoros<br/>y máximos de Space Calendar"]
-    CAL --> WINDOWS["Franjas de observación<br/>oscuridad solar + altura del radiante<br/>Luna como contexto; nubosidad opcional"]
+    API --> CAL["Catálogo: meteora/calendario_online.py<br/>Máximos: meteora/maximos_space_calendar.py"]
+    CAL --> WINDOWS["Franjas: meteora/horarios_meteoros.py<br/>oscuridad solar + altura del radiante<br/>Luna como contexto; nubosidad opcional"]
     WINDOWS --> WEB
 ```
 
@@ -800,6 +800,7 @@ La utilización de herramientas de IA para apoyar el desarrollo y la documentaci
 - [NVIDIA Build](https://build.nvidia.com/)
 - [Astral](https://astral.readthedocs.io/)
 - [pytest](https://docs.pytest.org/)
+
 
 
 
