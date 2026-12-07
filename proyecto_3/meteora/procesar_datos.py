@@ -1,6 +1,8 @@
 import logging
-from .config import DIRECTORIO_PROYECTO, UBICACIONES, VARIABLES
+
 import pandas as pd
+
+from .config import DIRECTORIO_PROYECTO, UBICACIONES, VARIABLES
 
 logger = logging.getLogger(__name__)
 
@@ -13,12 +15,13 @@ def procesar_ubicacion(nombre):
     ruta_era5 = CARPETA_RAW / f"{nombre}_era5.csv"
 
     previous = pd.read_csv(ruta_previous, parse_dates=["time"])
-    previous.columns = (previous.columns.str.replace(r"\s*\(.*?\)", "", regex=True).str.strip())
+    previous.columns = previous.columns.str.replace(
+        r"\s*\(.*?\)", "", regex=True
+    ).str.strip()
     previous["time"] = pd.to_datetime(previous["time"], utc=True)
 
-    
     era5 = pd.read_csv(ruta_era5, parse_dates=["time"])
-    era5.columns = (era5.columns.str.replace(r"\s*\(.*?\)", "", regex=True).str.strip())
+    era5.columns = era5.columns.str.replace(r"\s*\(.*?\)", "", regex=True).str.strip()
     era5["time"] = pd.to_datetime(era5["time"], utc=True)
 
     # Comprobar que no hay horas repetidas
@@ -29,9 +32,7 @@ def procesar_ubicacion(nombre):
         raise ValueError("Fechas duplicadas en ERA5")
 
     # Renombrar la nubosidad de referencia
-    era5 = era5.rename(
-        columns={"cloud_cover": "cloud_cover_actual"}
-    )
+    era5 = era5.rename(columns={"cloud_cover": "cloud_cover_actual"})
 
     # Unir los dos conjuntos por fecha UTC
     datos = previous.merge(
@@ -52,18 +53,15 @@ def procesar_ubicacion(nombre):
     bloques = []
 
     for dia in range(1, 8):
-        columnas = {
-            f"{variable}_previous_day{dia}": variable
-            for variable in VARIABLES
-        }
+        columnas = {f"{variable}_previous_day{dia}": variable for variable in VARIABLES}
 
-        bloque = datos[
-            ["time", "cloud_cover_actual", *columnas.keys()]
-        ].rename(columns=columnas).copy()
-
-        bloque = bloque.rename(
-            columns={"cloud_cover": "cloud_cover_forecast"}
+        bloque = (
+            datos[["time", "cloud_cover_actual", *columnas.keys()]]
+            .rename(columns=columnas)
+            .copy()
         )
+
+        bloque = bloque.rename(columns={"cloud_cover": "cloud_cover_forecast"})
 
         bloque["lead_days"] = dia
         bloque["nombre"] = nombre
@@ -105,14 +103,11 @@ def main():
 
     datos_ml = pd.concat(bloques, ignore_index=True)
     # Asegurar que todas las ubicaciones utilizan UTC
-    datos_ml["time"] = pd.to_datetime(
-        datos_ml["time"],
-        utc=True
-    )
+    datos_ml["time"] = pd.to_datetime(datos_ml["time"], utc=True)
     # Ordenar cronológicamente
-    datos_ml = datos_ml.sort_values(
-        ["time", "nombre", "lead_days"]
-    ).reset_index(drop=True)
+    datos_ml = datos_ml.sort_values(["time", "nombre", "lead_days"]).reset_index(
+        drop=True
+    )
 
     CARPETA_PROCESSED.mkdir(parents=True, exist_ok=True)
 
