@@ -246,6 +246,14 @@ def mostrar_detalles_recomendacion(resultado: dict) -> None:
     else:
         st.markdown("Sin datos de SQM ni Bortle para esta consulta.")
 
+    creditos = []
+    if datos_luz is not None:
+        creditos.append("Light Pollution Map: Jurij Stare, www.lightpollutionmap.info")
+    if datos_luz is not None or viirs is not None:
+        creditos.append("NASA's Black Marble nighttime lights product")
+    if creditos:
+        st.caption("Atribución: " + "; ".join(creditos) + ".")
+
     if resultado["modo_ia"] == "mock":
         detalle = astral["texto"]
         explicacion = resultado["explicacion"].removesuffix(f"\n\n{detalle}")
