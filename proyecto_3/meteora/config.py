@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-
 DIRECTORIO_PROYECTO = Path(__file__).resolve().parent.parent
 
 UBICACIONES = [
@@ -16,12 +15,10 @@ UBICACIONES = [
     {"nombre": "almeria", "latitud": 36.8401, "longitud": -2.4679},
     # SUR PENINSULAR
     {"nombre": "granada", "latitud": 37.1764, "longitud": -3.5979},
-    {"nombre": "santa_cruz_tenerife", "latitud": 28.4636, "longitud": -16.2518}]
-    
-UBICACIONES_TEST = [
-    "granada",
-    "barcelona"
+    {"nombre": "santa_cruz_tenerife", "latitud": 28.4636, "longitud": -16.2518},
 ]
+
+UBICACIONES_TEST = ["granada", "barcelona"]
 
 VARIABLES = [
     "temperature_2m",
@@ -32,6 +29,4 @@ VARIABLES = [
     "cloud_cover",
 ]
 
-VARIABLES_ERA5 = [
-    "cloud_cover"
-]
+VARIABLES_ERA5 = ["cloud_cover"]

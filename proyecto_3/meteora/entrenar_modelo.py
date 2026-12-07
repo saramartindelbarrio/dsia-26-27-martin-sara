@@ -1,23 +1,21 @@
-
-import logging
 import json
+import logging
 
 import joblib
 import numpy as np
 import pandas as pd
-
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_squared_error, mean_absolute_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
 from .config import DIRECTORIO_PROYECTO, UBICACIONES_TEST
+
 # CONFIGURACIÓN
 
 RUTA_DATOS = DIRECTORIO_PROYECTO / "data/processed/datos_ml.csv"
 CARPETA_MODELOS = DIRECTORIO_PROYECTO / "models"
 
 # Reservamos 2026 para el test final
-FIN_ENTRENAMIENTO = pd.Timestamp(
-    "2026-01-01", tz="UTC"
-)
+FIN_ENTRENAMIENTO = pd.Timestamp("2026-01-01", tz="UTC")
 
 FEATURES = [
     "temperature_2m",
@@ -34,39 +32,26 @@ TARGET = "cloud_cover_actual"
 logger = logging.getLogger(__name__)
 
 
-
 # CARGAR DATOS
 def cargar_datos():
-    datos = pd.read_csv(
-        RUTA_DATOS,
-        parse_dates=["time"]
-    )
+    datos = pd.read_csv(RUTA_DATOS, parse_dates=["time"])
 
-    datos = datos[
-        ~datos["nombre"].isin(UBICACIONES_TEST)
-    ].copy()
+    datos = datos[~datos["nombre"].isin(UBICACIONES_TEST)].copy()
 
     columnas_necesarias = FEATURES + [TARGET, "time"]
 
     faltantes = [
-        columna for columna in columnas_necesarias
-        if columna not in datos.columns
+        columna for columna in columnas_necesarias if columna not in datos.columns
     ]
 
     if faltantes:
-        raise ValueError(
-            f"Faltan columnas en el dataset: {faltantes}"
-        )
+        raise ValueError(f"Faltan columnas en el dataset: {faltantes}")
 
     # No usar datos del test de 2026
-    datos = datos[
-        datos["time"] < FIN_ENTRENAMIENTO
-    ].copy()
+    datos = datos[datos["time"] < FIN_ENTRENAMIENTO].copy()
 
     # Eliminar filas incompletas
-    datos = datos.dropna(
-        subset=columnas_necesarias
-    )
+    datos = datos.dropna(subset=columnas_necesarias)
 
     if datos.empty:
         raise ValueError("No hay datos para entrenar")
@@ -81,16 +66,13 @@ def cargar_datos():
         )
 
     logger.info("Filas para entrenamiento: %s", len(datos))
-    logger.info(
-        "Periodo: %s hasta %s",
-        datos["time"].min(),
-        datos["time"].max()
-    )
+    logger.info("Periodo: %s hasta %s", datos["time"].min(), datos["time"].max())
 
     return datos
 
 
 # ENTRENAR RANDOM FOREST
+
 
 def entrenar_modelo(datos):
     X = datos[FEATURES]
@@ -98,25 +80,22 @@ def entrenar_modelo(datos):
 
     modelo = RandomForestRegressor(
         n_estimators=100,
-        max_depth=8, #Probé con otros hiperparámetro y fueron los que menor mse medio dieron
+        max_depth=8,  # Probé con otros hiperparámetro y fueron los que menor mse medio dieron
         min_samples_leaf=20,
         random_state=42,
-        n_jobs=-1
+        n_jobs=-1,
     )
     logger.info(
         "Entrenando Random Forest | "
         "n_estimators=%s | max_depth=%s | min_samples_leaf=%s",
         modelo.n_estimators,
         modelo.max_depth,
-        modelo.min_samples_leaf
+        modelo.min_samples_leaf,
     )
-        
 
     modelo.fit(X, y)
 
-    predicciones_train = np.clip(
-        modelo.predict(X), 0, 100
-    )
+    predicciones_train = np.clip(modelo.predict(X), 0, 100)
 
     mse = mean_squared_error(y, predicciones_train)
     mae = mean_absolute_error(y, predicciones_train)
@@ -131,10 +110,9 @@ def entrenar_modelo(datos):
 
 # GUARDAR MODELO
 
+
 def guardar_modelo(modelo, datos):
-    CARPETA_MODELOS.mkdir(
-        parents=True, exist_ok=True
-    )
+    CARPETA_MODELOS.mkdir(parents=True, exist_ok=True)
 
     ruta_modelo = CARPETA_MODELOS / "random_forest.joblib"
 
@@ -153,24 +131,22 @@ def guardar_modelo(modelo, datos):
         "n_filas": len(datos),
         "ubicaciones": (
             sorted(datos["nombre"].unique().tolist())
-            if "nombre" in datos.columns else []
+            if "nombre" in datos.columns
+            else []
         ),
     }
 
     ruta_metadata = CARPETA_MODELOS / "metadata.json"
 
     with open(ruta_metadata, "w", encoding="utf-8") as archivo:
-        json.dump(
-            metadatos, archivo,
-            indent=4,
-            ensure_ascii=False
-        )
+        json.dump(metadatos, archivo, indent=4, ensure_ascii=False)
 
     logger.info("Modelo guardado: %s", ruta_modelo)
     logger.info("Metadatos guardados: %s", ruta_metadata)
 
 
 # EJECUCIÓN
+
 
 def main():
     datos = cargar_datos()
