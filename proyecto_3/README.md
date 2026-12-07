@@ -295,6 +295,23 @@ Abre la [web local de Meteora](http://127.0.0.1:8501). Puedes consultar el [esta
 
 La aplicación web desplegada consulta el backend de FastAPI. Las claves de NVIDIA y Light Pollution Map se configuran como variables privadas del servicio y no se incluyen en el repositorio.
 
+#### Comprobación rápida de la API
+
+Puedes comprobar que la API está activa y que el modelo está cargado con estas dos peticiones. No consultan Open-Meteo:
+
+```bash
+curl -i https://meteora-api-mk8d.onrender.com/health
+curl -i https://meteora-api-mk8d.onrender.com/modelo
+```
+
+En PowerShell de Windows, usa `curl.exe` en lugar de `curl`. En el plan gratuito, la primera petición puede tardar mientras Render inicia el servicio.
+
+#### Recrear el despliegue desde el repositorio
+
+El archivo [`render.yaml`](../render.yaml), situado en la raíz del repositorio, describe los servicios de Meteora para poder recrearlos en Render mediante un Blueprint. El archivo por sí solo no despliega ni modifica los servicios.
+
+Al crear el Blueprint, configura en Render las variables marcadas como `sync: false`, incluidas `API_BASE_URL`, `PYTHON_VERSION`, `NVIDIA_MODEL`, `NVIDIA_API_KEY` y `LIGHTPOLLUTIONMAP_API_KEY`. Introduce las claves privadas directamente en Render; no las añadas al repositorio.
+
 ## 5. Configuración de la API de IA
 
 Meteora utiliza **NVIDIA** como proveedor de IA generativa, una alternativa a Hugging Face permitida por el enunciado.
@@ -783,3 +800,7 @@ La utilización de herramientas de IA para apoyar el desarrollo y la documentaci
 - [NVIDIA Build](https://build.nvidia.com/)
 - [Astral](https://astral.readthedocs.io/)
 - [pytest](https://docs.pytest.org/)
+
+
+
+
