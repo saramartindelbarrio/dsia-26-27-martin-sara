@@ -195,7 +195,8 @@ La selección de hiperparámetros se ejecuta con `python -m meteora validar`, se
 ```mermaid
 flowchart LR
     USER["Persona usuaria"] --> WEB["Streamlit<br/>inicio.py + observacion.py · Render"]
-    WEB --> API["FastAPI<br/>api.py · Render · API_BASE_URL"]
+    WEB --> STATUS["Estado del sistema<br/>inicio.py<br/>/health + /modelo + /metrics"]
+    STATUS --> API["FastAPI<br/>api.py · Render · API_BASE_URL"]
     API --> GEO["Geocoding API<br/>meteora/descargar_datos.py · Open-Meteo"]
     API --> FORECAST["Forecast API<br/>meteora/descargar_datos.py · Open-Meteo"]
     GEO --> PRED["Predicción horaria<br/>meteora/predecir.py<br/>lead_days = 0: Open-Meteo<br/>lead_days > 0: Random Forest"]
@@ -284,14 +285,17 @@ python -m uvicorn api:app --host 127.0.0.1 --port 8000
 python -m streamlit run inicio.py
 ```
 
-Abre la [web local de Meteora](http://127.0.0.1:8501). Puedes consultar el [estado de FastAPI](http://127.0.0.1:8000/health) y su [documentación interactiva](http://127.0.0.1:8000/docs). Streamlit utiliza `http://127.0.0.1:8000` por defecto. Si arrancas la API en otra dirección, configura `API_BASE_URL` en la terminal de Streamlit.
+Abre la [web local de Meteora](http://127.0.0.1:8501). Puedes consultar el [estado de FastAPI](http://127.0.0.1:8000/health), la [información del modelo](http://127.0.0.1:8000/modelo), las [métricas](http://127.0.0.1:8000/metrics) y la [documentación interactiva](http://127.0.0.1:8000/docs). Streamlit utiliza `http://127.0.0.1:8000` por defecto. Si arrancas la API en otra dirección, configura `API_BASE_URL` en la terminal de Streamlit.
 
 ### 4.7. Despliegue público en Render
 
 - **Aplicación Streamlit:** [Meteora web](https://meteora-web.onrender.com/).
-- **API FastAPI:** [meteora-api-mk8d.onrender.com](https://meteora-api-mk8d.onrender.com).
+- **API FastAPI — documentación interactiva y endpoints:** [/docs](https://meteora-api-mk8d.onrender.com/docs).
 - **Estado de la API:** [/health](https://meteora-api-mk8d.onrender.com/health).
-- **Documentación interactiva:** [/docs](https://meteora-api-mk8d.onrender.com/docs).
+- **Información del modelo:** [/modelo](https://meteora-api-mk8d.onrender.com/modelo).
+- **Métricas operativas:** [/metrics](https://meteora-api-mk8d.onrender.com/metrics).
+
+El endpoint `/metrics` devuelve contadores agregados del proceso actual: peticiones, errores HTTP y latencia media. Se reinician al reiniciar o desplegar la API y excluyen las consultas de monitorización.
 
 La aplicación web desplegada consulta el backend de FastAPI. Las claves de NVIDIA y Light Pollution Map se configuran como variables privadas del servicio y no se incluyen en el repositorio.
 
@@ -528,7 +532,7 @@ También puede indicarse el país:
 python -m meteora predecir --ubicacion Lisboa --pais PT
 ```
 
-El sistema busca las coordenadas de la localidad, descarga las previsiones y aplica el Random Forest guardado.
+El sistema busca las coordenadas de la localidad, descarga las previsiones y aplica el Random Forest guardado. Si Open-Meteo limita temporalmente las peticiones (HTTP 429) y no hay caché con horas futuras, la API devuelve un error identificable y Streamlit recomienda esperar antes de volver a intentarlo. Si hay una previsión guardada utilizable, se muestra como desactualizada con su fecha de obtención.
 
 Las predicciones se almacenan en un archivo CSV dentro de `data/processed/`.
 
@@ -774,6 +778,7 @@ Proyecto III reutiliza los datos, el modelo y la evaluación del Proyecto II y l
 - Una API FastAPI con predicciones, recomendaciones astronómicas, estado del servicio y endpoints para el calendario de lluvias, sus máximos y las franjas de observación.
 - Light Pollution Map como fuente principal para estimar brillo del cielo, SQM y Bortle; VIIRS aporta radiancia nocturna como referencia complementaria.
 - Una aplicación Streamlit que consume la API real: permite navegar desde la página de inicio, buscar localidades, consultar predicciones horarias, interpretar la comparación entre Open-Meteo y Random Forest, generar recomendaciones y explorar el calendario de meteoros.
+- Una sección de estado del sistema en Streamlit que muestra la salud de la API, la disponibilidad y los metadatos del modelo, y métricas agregadas.
 - Despliegue de la API FastAPI y la aplicación Streamlit en Render; los enlaces están en el apartado 4.7.
 - Un cliente de IA con contrato común, proveedor `mock` para pruebas y NVIDIA para explicar los resultados calculados por Meteora.
 - Pruebas automatizadas y GitHub Actions, que ejecuta `pytest` y comprueba el arranque de FastAPI y Streamlit.
@@ -800,6 +805,7 @@ La utilización de herramientas de IA para apoyar el desarrollo y la documentaci
 - [NVIDIA Build](https://build.nvidia.com/)
 - [Astral](https://astral.readthedocs.io/)
 - [pytest](https://docs.pytest.org/)
+
 
 
 

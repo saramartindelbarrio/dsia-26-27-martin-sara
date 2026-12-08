@@ -7,7 +7,12 @@ from pathlib import Path
 import streamlit as st
 from PIL import Image, ImageOps
 
-from observacion import mostrar_calendario, mostrar_predicciones
+from observacion import (
+    API_BASE_URL,
+    consultar_api,
+    mostrar_calendario,
+    mostrar_predicciones,
+)
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
@@ -160,6 +165,83 @@ def portada() -> None:
         ):
             st.switch_page(pagina_estrellas)
 
+    st.page_link(
+        pagina_estado,
+        label="Consultar estado del servicio",
+        icon=":material/monitor_heart:",
+    )
+
+
+def mostrar_estado_sistema() -> None:
+    """Muestra salud, metadatos del modelo y métricas agregadas de FastAPI."""
+    st.title("Estado del sistema")
+    st.write(
+        "Disponibilidad de la API, estado del modelo y métricas agregadas del proceso."
+    )
+    st.caption(f"Backend: `{API_BASE_URL}`")
+
+    if st.button(
+        "Actualizar estado",
+        type="primary",
+        key="actualizar_estado_sistema",
+    ):
+        st.rerun()
+
+    respuestas = {}
+    for nombre, ruta in (
+        ("salud", "/health"),
+        ("modelo", "/modelo"),
+        ("metricas", "/metrics"),
+    ):
+        try:
+            respuestas[nombre] = consultar_api(ruta)
+        except RuntimeError as error:
+            respuestas[nombre] = None
+            st.error(f"No se pudo consultar `{ruta}`: {error}")
+
+    salud = respuestas["salud"] or {}
+    modelo = respuestas["modelo"] or {}
+    metricas = respuestas["metricas"] or {}
+    api_activa = salud.get("status") == "ok"
+    modelo_disponible = bool(salud.get("modelo_disponible"))
+
+    estado, artefacto, algoritmo = st.columns(3)
+    estado.metric("API", "Activa" if api_activa else "No disponible")
+    artefacto.metric(
+        "Modelo", "Disponible" if modelo_disponible else "No disponible"
+    )
+    algoritmo.metric("Algoritmo", modelo.get("algoritmo", "No disponible"))
+
+    peticiones, errores, latencia = st.columns(3)
+    peticiones.metric("Peticiones atendidas", metricas.get("requests_total", "—"))
+    errores.metric(
+        "Respuestas de error (HTTP)", metricas.get("errors_total", "—")
+    )
+    latencia_ms = metricas.get("average_latency_ms")
+    latencia.metric(
+        "Latencia media",
+        f"{latencia_ms:.1f} ms" if isinstance(latencia_ms, (int, float)) else "—",
+    )
+
+    if metricas:
+        st.caption(
+            f"Errores: {metricas.get('error_rate_percent', '—')} % · "
+            f"Tiempo activo: {metricas.get('uptime_seconds', '—')} s · "
+            f"Inicio UTC: {metricas.get('started_at_utc', 'No disponible')}"
+        )
+        st.info(
+            "Las métricas son contadores en memoria de este proceso: se reinician al "
+            "reiniciar o desplegar la API. No incluyen las consultas de monitorización."
+        )
+
+    with st.expander("Detalles del modelo", expanded=False):
+        st.write("**Variable objetivo:**", modelo.get("target", "No disponible"))
+        st.write(
+            "**Filas de entrenamiento:**",
+            modelo.get("n_filas_entrenamiento", "No disponible"),
+        )
+        st.write("**Variables:**", ", ".join(modelo.get("features", [])))
+
 
 st.set_page_config(page_title="Meteora", page_icon="🌙", layout="wide")
 
@@ -172,11 +254,17 @@ pagina_estrellas = st.Page(
     title="Lluvia de estrellas",
     url_path="calendario_estrellas",
 )
+pagina_estado = st.Page(
+    mostrar_estado_sistema,
+    title="Estado del sistema",
+    url_path="estado",
+)
 
 pagina = st.navigation(
-    [pagina_inicio, pagina_prediccion, pagina_estrellas], position="hidden"
+    [pagina_inicio, pagina_prediccion, pagina_estrellas, pagina_estado], position="hidden"
 )
 aplicar_estilo()
 if pagina is not pagina_inicio:
     st.page_link(pagina_inicio, label="Volver a Inicio", icon=":material/arrow_back:")
 pagina.run()
+

@@ -31,6 +31,21 @@ DESCRIPCION_VIIRS = "Indica cuánta luz nocturna detecta el satélite. Meteora c
 DESCRIPCION_LPM = "Estima el brillo del cielo (SQM) y su clase Bortle, que orienta sobre qué tan oscuro es."
 
 
+class ErrorAPI(RuntimeError):
+    """Error estructurado devuelto por la API de Meteora."""
+
+    def __init__(
+        self,
+        mensaje: str,
+        *,
+        codigo: str | None = None,
+        status_code: int | None = None,
+    ) -> None:
+        super().__init__(mensaje)
+        self.codigo = codigo
+        self.status_code = status_code
+
+
 def consultar_api(
     ruta: str,
     parametros: dict | None = None,
@@ -56,6 +71,13 @@ def consultar_api(
                 detalle = exc.response.json().get("detail")
             except (ValueError, AttributeError):
                 pass
+        if isinstance(detalle, dict):
+            mensaje = detalle.get("message", "La API devolvió un error.")
+            raise ErrorAPI(
+                mensaje,
+                codigo=detalle.get("code"),
+                status_code=exc.response.status_code if exc.response else None,
+            ) from exc
         raise RuntimeError(f"La API devolvió un error: {detalle or str(exc)}") from exc
     except requests.RequestException as exc:
         logger.exception("No se pudo acceder al backend %s", url)
@@ -404,6 +426,7 @@ def mostrar_predicciones() -> None:
             "prediccion",
             "recomendacion",
             "error_prediccion",
+            "error_prediccion_codigo",
             "error_recomendacion",
         ):
             st.session_state.pop(clave, None)
@@ -435,14 +458,25 @@ def mostrar_predicciones() -> None:
                     st.session_state["prediccion"] = datos
                     st.session_state.pop("hora_recomendacion", None)
                     st.session_state.pop("error_prediccion", None)
+                    st.session_state.pop("error_prediccion_codigo", None)
                     st.session_state.pop("recomendacion", None)
                     st.session_state.pop("error_recomendacion", None)
                 except RuntimeError as error:
                     st.session_state.pop("prediccion", None)
                     st.session_state["error_prediccion"] = str(error)
+                    st.session_state["error_prediccion_codigo"] = getattr(
+                        error, "codigo", None
+                    )
 
     if st.session_state.get("error_prediccion"):
-        st.error(st.session_state["error_prediccion"])
+        mensaje_error = st.session_state["error_prediccion"]
+        if (
+            st.session_state.get("error_prediccion_codigo")
+            == "open_meteo_rate_limit"
+        ):
+            st.warning(mensaje_error)
+        else:
+            st.error(mensaje_error)
 
     if "prediccion" in st.session_state:
         datos = st.session_state["prediccion"]

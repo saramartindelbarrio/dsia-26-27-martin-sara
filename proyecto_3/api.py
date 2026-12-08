@@ -1,13 +1,15 @@
 import json
 import logging
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from threading import Lock
+from time import monotonic, perf_counter
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from meteora.calendario_online import (
@@ -50,6 +52,63 @@ app = FastAPI(
     version="0.2.0",
     description="Predicción de nubosidad para observación astronómica",
 )
+
+
+_INICIO_PROCESO_UTC = datetime.now(timezone.utc)
+_INICIO_PROCESO_MONOTONICO = monotonic()
+_METRICAS_LOCK = Lock()
+_METRICAS = {"requests_total": 0, "errors_total": 0, "latency_total_ms": 0.0}
+_RUTAS_EXCLUIDAS_METRICAS = {
+    "/health",
+    "/metrics",
+    "/modelo",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+}
+
+
+@app.middleware("http")
+async def registrar_metricas(request: Request, call_next):
+    """Registra contadores y latencia agregados, sin guardar datos de solicitudes."""
+    if request.url.path in _RUTAS_EXCLUIDAS_METRICAS:
+        return await call_next(request)
+
+    inicio = perf_counter()
+    codigo_estado = 500
+    try:
+        respuesta = await call_next(request)
+        codigo_estado = respuesta.status_code
+        return respuesta
+    finally:
+        latencia_ms = (perf_counter() - inicio) * 1000
+        with _METRICAS_LOCK:
+            _METRICAS["requests_total"] += 1
+            _METRICAS["errors_total"] += int(codigo_estado >= 400)
+            _METRICAS["latency_total_ms"] += latencia_ms
+
+
+@app.get("/metrics")
+def metricas():
+    """Devuelve métricas agregadas en memoria desde el inicio de este proceso."""
+    with _METRICAS_LOCK:
+        resumen = _METRICAS.copy()
+
+    peticiones = resumen["requests_total"]
+    errores = resumen["errors_total"]
+    return {
+        "scope": "proceso actual; se reinicia al reiniciar o desplegar",
+        "started_at_utc": _INICIO_PROCESO_UTC.isoformat(),
+        "uptime_seconds": round(monotonic() - _INICIO_PROCESO_MONOTONICO, 2),
+        "requests_total": peticiones,
+        "errors_total": errores,
+        "error_rate_percent": (
+            round(errores / peticiones * 100, 2) if peticiones else 0.0
+        ),
+        "average_latency_ms": (
+            round(resumen["latency_total_ms"] / peticiones, 2) if peticiones else 0.0
+        ),
+    }
 
 
 class PrediccionHora(BaseModel):
@@ -454,6 +513,24 @@ def prediccion(
     except (ValueError, FileNotFoundError) as exc:
         logger.warning("Predicción no disponible para %s: %s", ubicacion, exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except requests.HTTPError as error:
+        codigo_http = error.response.status_code if error.response is not None else None
+        if codigo_http == 429:
+            logger.warning("Open-Meteo | Límite temporal de peticiones (HTTP 429)")
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "open_meteo_rate_limit",
+                    "message": (
+                        "Open-Meteo ha limitado temporalmente las peticiones. "
+                        "Espera un poco y vuelve a intentarlo."
+                    ),
+                },
+            ) from None
+        logger.exception("Error HTTP consultando servicio meteorológico/geocodificación")
+        raise HTTPException(
+            status_code=502, detail="No se pudo consultar el servicio meteorológico"
+        ) from None
     except requests.RequestException:
         logger.exception("Error consultando servicio meteorológico/geocodificación")
         raise HTTPException(
